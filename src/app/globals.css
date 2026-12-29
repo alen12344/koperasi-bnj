@@ -1,0 +1,56 @@
+@import "tailwindcss";
+
+:root {
+  --background: #EAF4FF;
+  --foreground: #1F2937;
+  --primary: #4A90E2;
+  --primary-hover: #2F6FD0;
+  --accent-emerald: #10B981;
+  --accent-amber: #F59E0B;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-primary: var(--primary);
+  --color-primary-accent: var(--primary-hover);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background: linear-gradient(180deg, #EAF4FF 0%, #F4F9FF 45%, #EAF4FF 100%);
+  color: #1F2937;
+  font-family: var(--font-geist-sans), system-ui, -apple-system, sans-serif;
+}
+
+/* Utilitas kartu khas Koperasi BNJ */
+.card-bnj {
+  background-color: #FFFFFF;
+  border-radius: 1.25rem;
+  box-shadow: 0 6px 24px -4px rgba(47, 111, 208, 0.08), 0 2px 6px -1px rgba(15, 23, 42, 0.03);
+  border: 1px solid rgba(74, 144, 226, 0.14);
+}
+
+/* Aturan cetak untuk halaman Invoice */
+@media print {
+  body {
+    background: #FFFFFF !important;
+    color: #000000 !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+  .print-area {
+    box-shadow: none !important;
+    border: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+}
