@@ -44,9 +44,11 @@ export function AdminSidebar() {
     <div className="flex flex-col h-full">
       <div className="p-5 border-b border-blue-100 flex items-center justify-between">
         <Link href="/admin" className="flex items-center gap-2.5 font-bold text-[#1F2937]">
-          <div className="w-9 h-9 rounded-xl bg-[#4A90E2] text-white flex items-center justify-center">
-            <Store className="w-5 h-5" />
-          </div>
+          <img
+            src="/logo-koperasi.jpg"
+            alt="Logo Koperasi BNJ"
+            className="w-9 h-9 rounded-xl object-contain bg-white border border-blue-100 p-0.5"
+          />
           <div className="leading-tight">
             <span className="block text-sm">Admin BNJ</span>
             <span className="block text-[11px] font-normal text-slate-500">Koperasi Pangan</span>

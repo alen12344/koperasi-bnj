@@ -12,8 +12,12 @@ export function Footer() {
     <footer className="no-print mt-auto bg-white border-t border-blue-100">
       <div className="max-w-6xl mx-auto px-4 py-8 grid grid-cols-1 md:grid-cols-3 gap-6 text-sm text-slate-600">
         <div>
-          <div className="flex items-center gap-2 font-bold text-base text-[#1F2937] mb-2">
-            <Store className="w-5 h-5 text-[#4A90E2]" />
+          <div className="flex items-center gap-2.5 font-bold text-base text-[#1F2937] mb-2">
+            <img
+              src="/logo-koperasi.jpg"
+              alt="Logo Koperasi BNJ"
+              className="w-8 h-8 rounded-lg object-contain bg-white border border-blue-100 p-0.5"
+            />
             Koperasi BNJ (Bumi Nusantara Jaya)
           </div>
           <p className="leading-relaxed">

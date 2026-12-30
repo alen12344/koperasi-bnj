@@ -60,17 +60,11 @@ export default async function InvoicePage({
         {/* Header Invoice */}
         <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 border-b border-slate-200 pb-6">
           <div className="flex items-center gap-3">
-            {settings?.logo_url ? (
-              <img
-                src={settings.logo_url}
-                alt="Logo Koperasi BNJ"
-                className="w-12 h-12 rounded-xl object-contain"
-              />
-            ) : (
-              <div className="w-12 h-12 rounded-xl bg-[#4A90E2] text-white flex items-center justify-center">
-                <Store className="w-6 h-6" />
-              </div>
-            )}
+            <img
+              src={settings?.logo_url || '/logo-koperasi.jpg'}
+              alt="Logo Koperasi BNJ"
+              className="w-12 h-12 rounded-xl object-contain bg-white border border-slate-200 p-0.5"
+            />
             <div>
               <h1 className="text-xl font-extrabold text-[#1F2937]">
                 {settings?.store_name || 'Koperasi BNJ (Bumi Nusantara Jaya)'}

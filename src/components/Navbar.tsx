@@ -86,9 +86,11 @@ export function Navbar() {
           href="/"
           className="flex items-center gap-2.5 font-bold text-lg text-[#2F6FD0] shrink-0"
         >
-          <div className="w-9 h-9 rounded-xl bg-[#4A90E2] text-white flex items-center justify-center shadow-sm">
-            <Store className="w-5 h-5" />
-          </div>
+          <img
+            src="/logo-koperasi.jpg"
+            alt="Logo Koperasi BNJ"
+            className="w-10 h-10 rounded-xl object-contain bg-white border border-blue-100 p-0.5 shadow-xs"
+          />
           <div className="leading-tight">
             <span className="block text-base sm:text-lg text-[#1F2937]">Koperasi BNJ</span>
             <span className="block text-[11px] font-normal text-slate-500 hidden sm:block">
