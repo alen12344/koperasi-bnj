@@ -24,12 +24,25 @@ export function Navbar() {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [loadingAuth, setLoadingAuth] = useState(true);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [storeLogo, setStoreLogo] = useState<string>('/logo-koperasi.jpg');
+  const [storeName, setStoreName] = useState<string>('Koperasi BNJ');
 
   // Jangan tampilkan navbar toko di halaman admin atau saat mencetak
   const isAdminRoute = pathname.startsWith('/admin');
 
   useEffect(() => {
     const supabase = createClient();
+
+    async function loadStoreSettings() {
+      const { data } = await supabase
+        .from('settings')
+        .select('store_name, logo_url')
+        .eq('id', 1)
+        .maybeSingle();
+      if (data?.logo_url) setStoreLogo(data.logo_url);
+      if (data?.store_name) setStoreName(data.store_name);
+    }
+    loadStoreSettings();
 
     async function loadUser() {
       try {
@@ -87,12 +100,14 @@ export function Navbar() {
           className="flex items-center gap-2.5 font-bold text-lg text-[#2F6FD0] shrink-0"
         >
           <img
-            src="/logo-koperasi.jpg"
+            src={storeLogo}
             alt="Logo Koperasi BNJ"
             className="w-10 h-10 rounded-xl object-contain bg-white border border-blue-100 p-0.5 shadow-xs"
           />
           <div className="leading-tight">
-            <span className="block text-base sm:text-lg text-[#1F2937]">Koperasi BNJ</span>
+            <span className="block text-base sm:text-lg text-[#1F2937] max-w-[170px] sm:max-w-none truncate">
+              {storeName.includes('Koperasi BNJ') ? 'Koperasi BNJ' : storeName}
+            </span>
             <span className="block text-[11px] font-normal text-slate-500 hidden sm:block">
               Bumi Nusantara Jaya
             </span>
