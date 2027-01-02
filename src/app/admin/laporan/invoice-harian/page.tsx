@@ -9,6 +9,7 @@ import {
   formatDate,
   formatDateTime,
   formatRupiah,
+  getTodayLocalDate,
   ORDER_STATUS_LABELS,
   PAYMENT_STATUS_LABELS,
 } from '@/lib/format';
@@ -18,7 +19,7 @@ import type { Expense, Order, StoreSettings } from '@/types/database';
 function InvoiceHarianContent() {
   const searchParams = useSearchParams();
   const router = useRouter();
-  const today = new Date().toISOString().slice(0, 10);
+  const today = getTodayLocalDate();
   const selectedDate = searchParams.get('tanggal') || today;
 
   const [orders, setOrders] = useState<Order[]>([]);
@@ -193,6 +194,7 @@ function InvoiceHarianContent() {
               INV-HARIAN-{selectedDate.replaceAll('-', '')}
             </p>
             <p className="text-xs text-slate-600">{formatDate(selectedDate)}</p>
+            <p className="text-[11px] text-slate-400">Dicetak: {formatDateTime(new Date())} WIB</p>
           </div>
         </div>
 

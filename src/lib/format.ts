@@ -35,6 +35,18 @@ export function formatDate(dateStr: string | Date): string {
   }).format(d);
 }
 
+/**
+ * Mengembalikan tanggal hari ini format YYYY-MM-DD sesuai waktu Indonesia (WIB / Asia/Jakarta)
+ */
+export function getTodayLocalDate(): string {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Jakarta',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date());
+}
+
 export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
   awaiting_payment: 'Menunggu Pembayaran',
   processing: 'Diproses',

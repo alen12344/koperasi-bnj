@@ -18,6 +18,7 @@ import {
   formatDate,
   formatDateTime,
   formatRupiah,
+  getTodayLocalDate,
   ORDER_STATUS_COLORS,
   ORDER_STATUS_LABELS,
   PAYMENT_STATUS_COLORS,
@@ -27,9 +28,16 @@ import { downloadExcelReport } from '@/lib/exportExcel';
 import type { Expense, Order } from '@/types/database';
 
 export default function AdminLaporanPage() {
-  const now = new Date();
-  const firstDay = new Date(now.getFullYear(), now.getMonth(), 1).toISOString().slice(0, 10);
-  const today = now.toISOString().slice(0, 10);
+  const today = getTodayLocalDate();
+  const firstDay = `${today.slice(0, 7)}-01`;
+  const [currentTime, setCurrentTime] = useState<string>(() => formatDateTime(new Date()));
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setCurrentTime(formatDateTime(new Date()));
+    }, 30000);
+    return () => clearInterval(timer);
+  }, []);
 
   const [startDate, setStartDate] = useState(firstDay);
   const [endDate, setEndDate] = useState(today);
@@ -339,8 +347,10 @@ export default function AdminLaporanPage() {
                 Struktur Keuangan Bisnis ({paidOrders.length} Pesanan Lunas)
               </h2>
             </div>
-            <span className="text-xs text-slate-500">
+            <span className="text-xs text-slate-500 text-right">
               Periode: {formatDate(startDate)} — {formatDate(endDate)}
+              <br />
+              <span className="text-[11px] text-slate-400">Waktu Sistem: {currentTime} WIB</span>
             </span>
           </div>
 
@@ -584,7 +594,8 @@ export default function AdminLaporanPage() {
                   <div>
                     <p className="font-bold text-[#1F2937]">{exp.title}</p>
                     <p className="text-xs text-slate-500">
-                      {exp.category} • {formatDate(exp.expense_date)}
+                      {exp.category} • Tanggal: {formatDate(exp.expense_date)} • Dicatat:{' '}
+                      {formatDateTime(exp.created_at)}
                     </p>
                     {exp.notes && (
                       <p className="text-xs text-slate-600 mt-0.5 italic">
