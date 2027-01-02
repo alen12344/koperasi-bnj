@@ -4,6 +4,7 @@ import { useEffect, useState, useCallback } from 'react';
 import Link from 'next/link';
 import {
   Plus,
+  Pencil,
   Trash2,
   Loader2,
   Calendar,
@@ -37,11 +38,13 @@ export default function AdminLaporanPage() {
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState<string>('all');
 
-  // Form biaya operasional
+  // Form biaya operasional (tambah & edit)
+  const [editingExpenseId, setEditingExpenseId] = useState<string | null>(null);
   const [title, setTitle] = useState('');
   const [category, setCategory] = useState('Operasional');
   const [amount, setAmount] = useState('');
   const [expenseDate, setExpenseDate] = useState(today);
+  const [expenseNotes, setExpenseNotes] = useState('');
   const [savingExp, setSavingExp] = useState(false);
 
   const loadData = useCallback(async () => {
@@ -72,29 +75,59 @@ export default function AdminLaporanPage() {
     loadData();
   }, [loadData]);
 
-  async function handleAddExpense(e: React.FormEvent) {
+  async function handleSaveExpense(e: React.FormEvent) {
     e.preventDefault();
     setSavingExp(true);
     try {
       const supabase = createClient();
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-
-      await supabase.from('expenses').insert({
+      const payload = {
         title: title.trim(),
         category,
         amount: Math.max(0, parseInt(amount, 10) || 0),
         expense_date: expenseDate,
-        created_by: user?.id || null,
-      });
+        notes: expenseNotes.trim() || null,
+      };
 
+      if (editingExpenseId) {
+        await supabase.from('expenses').update(payload).eq('id', editingExpenseId);
+      } else {
+        const {
+          data: { user },
+        } = await supabase.auth.getUser();
+        await supabase.from('expenses').insert({
+          ...payload,
+          created_by: user?.id || null,
+        });
+      }
+
+      setEditingExpenseId(null);
       setTitle('');
+      setCategory('Operasional');
       setAmount('');
+      setExpenseDate(today);
+      setExpenseNotes('');
       await loadData();
     } finally {
       setSavingExp(false);
     }
+  }
+
+  function startEditExpense(exp: Expense) {
+    setEditingExpenseId(exp.id);
+    setTitle(exp.title);
+    setCategory(exp.category);
+    setAmount(String(exp.amount));
+    setExpenseDate(exp.expense_date);
+    setExpenseNotes(exp.notes || '');
+  }
+
+  function cancelEditExpense() {
+    setEditingExpenseId(null);
+    setTitle('');
+    setCategory('Operasional');
+    setAmount('');
+    setExpenseDate(today);
+    setExpenseNotes('');
   }
 
   async function handleDeleteExpense(id: string) {
@@ -220,9 +253,9 @@ export default function AdminLaporanPage() {
           ]),
         },
         {
-          heading: '5. Biaya Operasional',
-          columns: ['Tanggal', 'Keterangan', 'Kategori', 'Nominal (Rp)'],
-          rows: expenses.map((e) => [e.expense_date, e.title, e.category, e.amount]),
+          heading: '5. Biaya Operasional & Biaya Lain',
+          columns: ['Tanggal', 'Keterangan', 'Kategori', 'Rincian / Catatan', 'Nominal (Rp)'],
+          rows: expenses.map((e) => [e.expense_date, e.title, e.category, e.notes || '-', e.amount]),
         },
       ]
     );
@@ -529,10 +562,17 @@ export default function AdminLaporanPage() {
         </div>
       </div>
 
-      {/* Catatan Biaya Operasional */}
-      <div className="no-print grid grid-cols-1 lg:grid-cols-3 gap-6">
+      {/* Catatan Biaya Operasional & Biaya Lain */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2 card-bnj p-5 space-y-3">
-          <h2 className="text-lg font-bold text-[#1F2937]">Rincian Biaya Operasional</h2>
+          <div>
+            <h2 className="text-lg font-bold text-[#1F2937]">
+              Rincian Biaya Operasional &amp; Biaya Lain
+            </h2>
+            <p className="text-xs text-slate-500">
+              Catat dan edit sumber pengeluaran operasional (bensin, kemasan, listrik, upah, dll.)
+            </p>
+          </div>
           {expenses.length === 0 ? (
             <p className="text-sm text-slate-500 py-6 text-center">
               Belum ada biaya operasional tercatat pada periode ini.
@@ -546,13 +586,27 @@ export default function AdminLaporanPage() {
                     <p className="text-xs text-slate-500">
                       {exp.category} • {formatDate(exp.expense_date)}
                     </p>
+                    {exp.notes && (
+                      <p className="text-xs text-slate-600 mt-0.5 italic">
+                        Rincian: {exp.notes}
+                      </p>
+                    )}
                   </div>
-                  <div className="flex items-center gap-3">
+                  <div className="flex items-center gap-2 shrink-0">
                     <span className="font-bold text-rose-600">{formatRupiah(exp.amount)}</span>
                     <button
                       type="button"
+                      onClick={() => startEditExpense(exp)}
+                      className="no-print p-1.5 rounded-lg text-[#2F6FD0] hover:bg-[#EAF4FF] cursor-pointer"
+                      title="Edit biaya"
+                    >
+                      <Pencil className="w-4 h-4" />
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => handleDeleteExpense(exp.id)}
-                      className="p-1.5 rounded-lg text-rose-500 hover:bg-rose-50 cursor-pointer"
+                      className="no-print p-1.5 rounded-lg text-rose-500 hover:bg-rose-50 cursor-pointer"
+                      title="Hapus biaya"
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
@@ -563,16 +617,20 @@ export default function AdminLaporanPage() {
           )}
         </div>
 
-        <form onSubmit={handleAddExpense} className="card-bnj p-5 space-y-3 h-fit">
-          <h2 className="text-lg font-bold text-[#1F2937]">Catat Biaya Operasional</h2>
+        <form onSubmit={handleSaveExpense} className="no-print card-bnj p-5 space-y-3 h-fit">
+          <h2 className="text-lg font-bold text-[#1F2937]">
+            {editingExpenseId ? 'Edit Biaya Operasional' : 'Catat Biaya Operasional'}
+          </h2>
           <div>
-            <label className="block text-xs font-semibold text-slate-600 mb-1">Keterangan</label>
+            <label className="block text-xs font-semibold text-slate-600 mb-1">
+              Keterangan (Biaya dari apa)
+            </label>
             <input
               type="text"
               required
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="Contoh: Bensin Kurir / Plastik"
+              placeholder="Contoh: Bensin Kurir / Plastik / Listrik"
               className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm"
             />
           </div>
@@ -585,9 +643,11 @@ export default function AdminLaporanPage() {
             >
               <option value="Operasional">Operasional</option>
               <option value="Transportasi">Transportasi / Kurir</option>
-              <option value="Kemasan">Kemasan</option>
+              <option value="Kemasan">Kemasan / Plastik</option>
               <option value="Listrik & Air">Listrik &amp; Air</option>
-              <option value="Lainnya">Lainnya</option>
+              <option value="Gaji & Upah">Gaji &amp; Upah</option>
+              <option value="Perawatan">Perawatan Alat / Toko</option>
+              <option value="Biaya Lainnya">Biaya Lainnya</option>
             </select>
           </div>
           <div className="grid grid-cols-2 gap-3">
@@ -613,14 +673,37 @@ export default function AdminLaporanPage() {
               />
             </div>
           </div>
-          <button
-            type="submit"
-            disabled={savingExp}
-            className="w-full py-2.5 rounded-xl bg-[#4A90E2] hover:bg-[#2F6FD0] text-white text-sm font-bold flex items-center justify-center gap-1.5 cursor-pointer"
-          >
-            {savingExp ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}
-            Simpan Biaya
-          </button>
+          <div>
+            <label className="block text-xs font-semibold text-slate-600 mb-1">
+              Rincian / Catatan Tambahan (Opsional)
+            </label>
+            <textarea
+              rows={2}
+              value={expenseNotes}
+              onChange={(e) => setExpenseNotes(e.target.value)}
+              placeholder="Contoh: Beli 5 pack plastik beras ukuran 5kg"
+              className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm"
+            />
+          </div>
+          <div className="flex gap-2">
+            {editingExpenseId && (
+              <button
+                type="button"
+                onClick={cancelEditExpense}
+                className="px-4 py-2.5 rounded-xl border border-slate-200 text-slate-600 text-sm font-semibold cursor-pointer"
+              >
+                Batal
+              </button>
+            )}
+            <button
+              type="submit"
+              disabled={savingExp}
+              className="flex-1 py-2.5 rounded-xl bg-[#4A90E2] hover:bg-[#2F6FD0] text-white text-sm font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+            >
+              {savingExp ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}
+              {editingExpenseId ? 'Simpan Perubahan' : 'Simpan Biaya'}
+            </button>
+          </div>
         </form>
       </div>
     </div>
