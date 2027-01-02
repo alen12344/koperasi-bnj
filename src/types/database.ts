@@ -85,6 +85,11 @@ export interface StoreSettings {
   logo_url: string | null;
   admin_whatsapp: string;
   shipping_fee: number;
+  store_address?: string | null;
+  store_lat?: number | null;
+  store_lng?: number | null;
+  shipping_per_km?: number;
+  shipping_min_fee?: number;
   low_stock_threshold: number;
   wa_template_admin: string;
   wa_template_customer: string;
@@ -100,6 +105,9 @@ export interface Order {
   shipping_address: string;
   delivery_method: DeliveryMethod;
   shipping_fee: number;
+  distance_km?: number | null;
+  customer_lat?: number | null;
+  customer_lng?: number | null;
   subtotal: number;
   total_amount: number;
   total_cost: number;

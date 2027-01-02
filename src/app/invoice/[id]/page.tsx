@@ -8,7 +8,7 @@ import {
   PAYMENT_STATUS_LABELS,
   PAYMENT_STATUS_COLORS,
 } from '@/lib/format';
-import { PrintButton } from '@/components/PrintButton';
+import { InvoiceActions } from '@/components/InvoiceActions';
 import type { Order, StoreSettings } from '@/types/database';
 
 export const dynamic = 'force-dynamic';
@@ -52,7 +52,7 @@ export default async function InvoicePage({
           <ArrowLeft className="w-4 h-4" />
           Kembali ke Detail Pesanan
         </Link>
-        <PrintButton />
+        <InvoiceActions order={order} />
       </div>
 
       {/* Area Invoice HTML Cetak */}

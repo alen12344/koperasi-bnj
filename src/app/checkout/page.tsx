@@ -13,10 +13,18 @@ import {
   Loader2,
   AlertCircle,
   CheckCircle2,
+  Search,
+  Navigation,
 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { useCart } from '@/context/CartContext';
 import { formatRupiah } from '@/lib/format';
+import {
+  calculateDistanceKm,
+  calculateShippingFeeByKm,
+  searchAddressSuggestions,
+  type GeocodeSuggestion,
+} from '@/lib/shipping';
 import type { DeliveryMethod, PaymentMethod, Profile, StoreSettings } from '@/types/database';
 
 export default function CheckoutPage() {
@@ -35,6 +43,11 @@ export default function CheckoutPage() {
   const [customerName, setCustomerName] = useState('');
   const [customerWhatsapp, setCustomerWhatsapp] = useState('');
   const [shippingAddress, setShippingAddress] = useState('');
+  const [customerLat, setCustomerLat] = useState<number | null>(null);
+  const [customerLng, setCustomerLng] = useState<number | null>(null);
+  const [searchingAddr, setSearchingAddr] = useState(false);
+  const [addrSuggestions, setAddrSuggestions] = useState<GeocodeSuggestion[]>([]);
+
   const [deliveryMethod, setDeliveryMethod] = useState<DeliveryMethod>('courier');
   const [selectedPaymentId, setSelectedPaymentId] = useState('');
   const [notes, setNotes] = useState('');
@@ -81,9 +94,71 @@ export default function CheckoutPage() {
     initCheckout();
   }, [router]);
 
-  const shippingFee = deliveryMethod === 'courier' ? settings?.shipping_fee ?? 10000 : 0;
+  // Hitung estimasi jarak & ongkir per km secara otomatis
+  const storeLat = settings?.store_lat ?? null;
+  const storeLng = settings?.store_lng ?? null;
+  const perKm = settings?.shipping_per_km ?? 3000;
+  const minFee = settings?.shipping_min_fee ?? 5000;
+
+  const distanceKm =
+    deliveryMethod === 'courier' &&
+    customerLat !== null &&
+    customerLng !== null &&
+    storeLat !== null &&
+    storeLng !== null
+      ? calculateDistanceKm(storeLat, storeLng, customerLat, customerLng)
+      : null;
+
+  const shippingFee =
+    deliveryMethod === 'pickup'
+      ? 0
+      : distanceKm !== null
+      ? calculateShippingFeeByKm(distanceKm, perKm, minFee)
+      : settings?.shipping_fee ?? 10000;
+
   const estimatedTotal = subtotal + shippingFee;
   const needsProfileCompletion = !profile?.whatsapp || !profile?.address;
+
+  async function handleSearchAddress() {
+    if (shippingAddress.trim().length < 4) {
+      setErrorMsg('Ketik minimal 4 huruf nama jalan/kecamatan/kota untuk menghitung jarak.');
+      return;
+    }
+    setErrorMsg('');
+    setSearchingAddr(true);
+    try {
+      const list = await searchAddressSuggestions(shippingAddress);
+      setAddrSuggestions(list);
+      if (list.length === 0) {
+        setErrorMsg(
+          'Titik alamat tidak ditemukan di peta. Anda tetap bisa checkout dengan ongkir standar atau pakai tombol GPS.'
+        );
+      } else if (list.length === 1) {
+        setCustomerLat(list[0].lat);
+        setCustomerLng(list[0].lon);
+      }
+    } finally {
+      setSearchingAddr(false);
+    }
+  }
+
+  function handleUseGps() {
+    if (!navigator.geolocation) {
+      setErrorMsg('Browser tidak mendukung GPS.');
+      return;
+    }
+    setErrorMsg('');
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setCustomerLat(pos.coords.latitude);
+        setCustomerLng(pos.coords.longitude);
+        setAddrSuggestions([]);
+      },
+      () => {
+        setErrorMsg('Izin lokasi GPS ditolak atau gagal mengambil posisi.');
+      }
+    );
+  }
 
   async function handleCheckout(e: React.FormEvent) {
     e.preventDefault();
@@ -113,7 +188,6 @@ export default function CheckoutPage() {
     try {
       const supabase = createClient();
 
-      // Simpan WhatsApp & alamat ke profil jika sebelumnya kosong (misal pengguna Google Login)
       if (profile && (!profile.whatsapp || !profile.address)) {
         await supabase
           .from('profiles')
@@ -131,7 +205,6 @@ export default function CheckoutPage() {
         quantity: i.quantity,
       }));
 
-      // Panggil fungsi Postgres transaksional (cek stok, row lock, hitung total di server)
       const { data, error } = await supabase.rpc('create_order_with_stock', {
         p_customer_name: customerName.trim(),
         p_customer_whatsapp: customerWhatsapp.trim(),
@@ -140,6 +213,8 @@ export default function CheckoutPage() {
         p_payment_method_id: selectedPaymentId,
         p_notes: notes.trim(),
         p_items: rpcItems,
+        p_customer_lat: customerLat,
+        p_customer_lng: customerLng,
       });
 
       if (error) {
@@ -209,9 +284,9 @@ export default function CheckoutPage() {
 
       <form onSubmit={handleCheckout} className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2 space-y-6">
-          {/* Data Penerima */}
+          {/* Data Penerima & Hitung Jarak */}
           <div className="card-bnj p-6 space-y-4">
-            <h2 className="text-lg font-bold text-[#1F2937]">1. Data Penerima</h2>
+            <h2 className="text-lg font-bold text-[#1F2937]">1. Data Penerima &amp; Alamat</h2>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
@@ -258,11 +333,71 @@ export default function CheckoutPage() {
                   rows={3}
                   required
                   value={shippingAddress}
-                  onChange={(e) => setShippingAddress(e.target.value)}
-                  placeholder="Jl. Merdeka No. 10, RT 01/RW 02, Kelurahan, Kecamatan..."
+                  onChange={(e) => {
+                    setShippingAddress(e.target.value);
+                    setCustomerLat(null);
+                    setCustomerLng(null);
+                  }}
+                  placeholder="Contoh: Jl. Pasar Minggu Raya No. 10, Jakarta Selatan"
                   className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#4A90E2]"
                 />
               </div>
+
+              {/* Tombol Hitung Ongkir Otomatis */}
+              <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleSearchAddress}
+                  disabled={searchingAddr}
+                  className="px-3.5 py-2 rounded-xl bg-[#EAF4FF] hover:bg-blue-100 text-[#2F6FD0] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  {searchingAddr ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Search className="w-3.5 h-3.5" />
+                  )}
+                  Hitung Ongkir dari Alamat
+                </button>
+                <button
+                  type="button"
+                  onClick={handleUseGps}
+                  className="px-3.5 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Navigation className="w-3.5 h-3.5" />
+                  Pakai Lokasi GPS Saya
+                </button>
+              </div>
+
+              {addrSuggestions.length > 0 && (
+                <div className="mt-2 rounded-xl border border-blue-200 bg-white divide-y divide-blue-50 max-h-44 overflow-y-auto shadow-sm">
+                  <p className="px-3 py-1.5 text-[11px] font-bold text-[#2F6FD0] bg-blue-50">
+                    Pilih titik alamat Anda untuk menghitung jarak:
+                  </p>
+                  {addrSuggestions.map((s, idx) => (
+                    <button
+                      key={idx}
+                      type="button"
+                      onClick={() => {
+                        setCustomerLat(s.lat);
+                        setCustomerLng(s.lon);
+                        setAddrSuggestions([]);
+                      }}
+                      className="w-full text-left px-3 py-2 text-xs hover:bg-[#EAF4FF] cursor-pointer"
+                    >
+                      {s.display_name}
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {distanceKm !== null && (
+                <div className="mt-2.5 p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 flex items-center justify-between">
+                  <span>
+                    Jarak terhitung dari toko: <strong>{distanceKm} km</strong> ({formatRupiah(perKm)}/km, min. {formatRupiah(minFee)})
+                  </span>
+                  <strong className="text-sm">{formatRupiah(shippingFee)}</strong>
+                </div>
+              )}
             </div>
           </div>
 
@@ -290,7 +425,9 @@ export default function CheckoutPage() {
                     Diantar Kurir Koperasi
                   </div>
                   <p className="text-xs text-slate-500 mt-0.5">
-                    Ongkir: {formatRupiah(settings?.shipping_fee ?? 10000)}
+                    {distanceKm !== null
+                      ? `Jarak ${distanceKm} km — ${formatRupiah(shippingFee)}`
+                      : `Ongkir: ${formatRupiah(shippingFee)} (atau hitung per km)`}
                   </p>
                 </div>
               </label>
@@ -402,7 +539,9 @@ export default function CheckoutPage() {
               <span>{formatRupiah(subtotal)}</span>
             </div>
             <div className="flex justify-between text-slate-600">
-              <span>Ongkos Kirim</span>
+              <span>
+                Ongkos Kirim {distanceKm !== null ? `(${distanceKm} km)` : ''}
+              </span>
               <span>{formatRupiah(shippingFee)}</span>
             </div>
             <div className="flex justify-between items-center pt-2 border-t border-blue-100 font-bold text-base">
@@ -424,7 +563,7 @@ export default function CheckoutPage() {
             <span>{submitting ? 'Memproses Pesanan...' : 'Buat Pesanan Sekarang'}</span>
           </button>
           <p className="text-[11px] text-slate-400 text-center">
-            Total akhir divalidasi otomatis oleh server dan stok produk langsung dikunci untuk Anda.
+            Total akhir dan ongkir jarak dihitung &amp; divalidasi otomatis oleh server.
           </p>
         </div>
       </form>
